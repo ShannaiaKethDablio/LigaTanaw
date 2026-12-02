@@ -1,0 +1,81 @@
+/* ---------- LigaTanaw login: "the rally" background ---------- */
+.lt-login {
+  position: relative; min-height: 100vh; min-height: 100dvh;
+  display: grid; place-items: center; padding: 16px; overflow: hidden; color: #fff;
+}
+
+/* shifting dusk gradient */ 
+.lt-bg {
+  position: absolute; inset: 0; z-index: 0; overflow: hidden;
+  background: linear-gradient(125deg, #0a1633, #0b4a6b, #1a2a6c, #7a2e5f, #0b4a6b);
+  background-size: 400% 400%;
+  animation: lt-shift 22s ease-in-out infinite;
+}
+@keyframes lt-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+/* warm light blobs */
+.lt-glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; }
+.lt-g1 { width: 46vmax; height: 46vmax; left: -12vmax; top: -14vmax; background: #ff8a3d; animation: lt-drift1 16s ease-in-out infinite alternate; }
+.lt-g2 { width: 38vmax; height: 38vmax; right: -10vmax; top: 10vh; background: #26c6da; opacity: .35; animation: lt-drift2 19s ease-in-out infinite alternate; }
+@keyframes lt-drift1 { to { transform: translate(12vw, 10vh) scale(1.15); } }
+@keyframes lt-drift2 { to { transform: translate(-14vw, 8vh) scale(.9); } }
+
+/* court floor in perspective, lines slide toward you */
+.lt-court {
+  position: absolute; left: -60%; right: -60%; bottom: 0; height: 46vh;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 2px, transparent 2px 110px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 2px, transparent 2px 80px);
+  transform: perspective(520px) rotateX(62deg); transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(to top, #000 30%, transparent);
+          mask-image: linear-gradient(to top, #000 30%, transparent);
+  animation: lt-court 5s linear infinite;
+}
+@keyframes lt-court { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 0 80px; } }
+
+/* the net across the horizon */
+.lt-net {
+  position: absolute; left: 0; right: 0; bottom: 24vh; height: 13vh;
+  border-top: 5px solid rgba(255,255,255,.75);
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.28) 0 1px, transparent 1px 14px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.28) 0 1px, transparent 1px 14px);
+  opacity: .55;
+}
+
+/* warm-up balls drifting upward */
+.lt-floater { position: absolute; bottom: -80px; opacity: .22; animation: lt-rise linear infinite; }
+@keyframes lt-rise {
+  from { transform: translateY(0) rotate(0deg); }
+  to   { transform: translateY(-115vh) rotate(360deg); }
+}
+
+/* the rally ball: x crosses the screen, y makes one arc per crossing */
+.lt-rally-x { position: absolute; left: 0; bottom: 26vh; animation: lt-cross 7s linear infinite alternate; }
+.lt-rally-y { animation: lt-arc 7s infinite; }
+.lt-rally-spin { filter: drop-shadow(0 12px 10px rgba(0,0,0,.35)); animation: lt-spin 1.6s linear infinite; }
+@keyframes lt-cross { from { transform: translateX(-12vw); } to { transform: translateX(calc(100vw + 12vw - 72px)); } }
+@keyframes lt-arc {
+  0%   { transform: translateY(0);     animation-timing-function: cubic-bezier(.25,.65,.4,1); }
+  50%  { transform: translateY(-42vh); animation-timing-function: cubic-bezier(.6,0,.75,.35); }
+  100% { transform: translateY(0); }
+}
+@keyframes lt-spin { to { transform: rotate(360deg); } }
+
+/* glass login card */
+.lt-card {
+  position: relative; z-index: 1; width: 100%; max-width: 380px; padding: 28px 24px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); border-radius: 18px;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 20px 50px rgba(0,0,0,.35);
+}
+.lt-card h1 { margin: 0; font-size: 2rem; letter-spacing: .04em; }
+.lt-tag { margin: 4px 0 18px; color: rgba(255,255,255,.8); font-size: .95rem; }
+.lt-card form { display: grid; gap: 12px; }
+.lt-card label { color: rgba(255,255,255,.9); }
+.lt-card input { border: 0; }
+.lt-card button[type=submit] { background: #ff8a3d; color: #1c1206; font-weight: 700; padding: 12px; }
+.lt-card button[type=submit]:hover { background: #ffa05c; }
+.lt-foot { margin: 16px 0 0; text-align: center; font-size: .8rem; color: rgba(255,255,255,.65); }
+
+/* Keep the motion on to match the released/staging experience. */
