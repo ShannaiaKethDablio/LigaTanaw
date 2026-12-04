@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, MapPin, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { http } from '../http'
 import { usePaged, Pager, Msg, StatusPill } from '../ui'
 
 const blank = { id: null, round: 1, match_date: '', venue: '', home_team_id: '', away_team_id: '', status: 'scheduled' }
+const today = () => {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
 
 function Generator({ onDone }) {
   const [f, setF] = useState({ start_date: '', days_between_rounds: 7, venues: 'Main Court', replace: false })
@@ -27,7 +31,7 @@ function Generator({ onDone }) {
   return (
     <form className="card grid" onSubmit={run}>
       <h3>Generate round-robin schedule</h3>
-      <label>First round date<input type="date" value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} required /></label>
+      <label>First round date<input type="date" min={today()} value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} required /></label>
       <label>Days between rounds<input type="number" min="1" max="60" value={f.days_between_rounds} onChange={(e) => setF({ ...f, days_between_rounds: e.target.value })} /></label>
       <label>Venues (comma separated)<input value={f.venues} onChange={(e) => setF({ ...f, venues: e.target.value })} /></label>
       <label className="check"><input type="checkbox" checked={f.replace} onChange={(e) => setF({ ...f, replace: e.target.checked })} /> Replace existing schedule</label>
@@ -47,20 +51,28 @@ export default function Fixtures({ user }) {
   const [form, setForm] = useState(null)
   const [showGen, setShowGen] = useState(false)
   const [msg, setMsg] = useState(null)
+  const formRef = useRef(null)
+  const listRef = useRef(null)
 
   useEffect(() => { http.get('teams.php?all=1').then((r) => setTeams(r.data)).catch(() => {}) }, [])
+
+  useEffect(() => {
+    if (form?.id) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [form])
+
+  function showList() { requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
 
   async function save(e) {
     e.preventDefault()
     try {
       if (form.id) await http.put(`fixtures.php?id=${form.id}`, form)
       else await http.post('fixtures.php', form)
-      setForm(null); setMsg({ text: 'Saved.', bad: false }); list.reload()
+      setForm(null); setMsg({ text: 'Saved.', bad: false }); list.reload(); showList()
     } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
   async function remove(f) {
     if (!window.confirm('Delete this fixture (and its result)?')) return
-    try { await http.del(`fixtures.php?id=${f.id}`); list.reload() } catch (err) { setMsg({ text: err.message, bad: true }) }
+    try { await http.del(`fixtures.php?id=${f.id}`); list.reload(); showList() } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
 
   const rounds = Object.entries(list.data.reduce((acc, f) => { (acc[f.round] = acc[f.round] || []).push(f); return acc }, {}))
@@ -90,9 +102,9 @@ export default function Fixtures({ user }) {
       {list.error && <Msg msg={{ text: list.error, bad: true }} />}
 
       {form && (
-        <form className="card grid" onSubmit={save}>
+        <form ref={formRef} className="card grid" onSubmit={save}>
           <label>Round<input type="number" min="1" value={form.round} onChange={(e) => setForm({ ...form, round: e.target.value })} required /></label>
-          <label>Date<input type="date" value={form.match_date} onChange={(e) => setForm({ ...form, match_date: e.target.value })} required /></label>
+          <label>Date<input type="date" min={today()} value={form.match_date} onChange={(e) => setForm({ ...form, match_date: e.target.value })} required /></label>
           <label>Venue<input value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} required /></label>
           <label>Home
             <select value={form.home_team_id} onChange={(e) => setForm({ ...form, home_team_id: e.target.value })} required>
@@ -114,6 +126,7 @@ export default function Fixtures({ user }) {
         </form>
       )}
 
+      <div ref={listRef}>
       {rounds.map(([rd, items]) => (
         <div className="round" key={rd}>
           <h3 className="round-title">Round {rd}<small>{items[0].match_date}</small></h3>
@@ -142,6 +155,7 @@ export default function Fixtures({ user }) {
         </div>
       ))}
       {!list.loading && !list.data.length && <p className="muted">No fixtures found.</p>}
+      </div>
       <Pager page={list.page} total={list.total} perPage={list.per_page} onPage={list.setPage} />
     </section>
   ) 

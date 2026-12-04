@@ -18,6 +18,7 @@ function fixture_input(array $in, int $ignoreId): array {
     if (!$round || $round < 1 || $round > 100) fail('Round must be a number from 1 to 100');
     $d = DateTime::createFromFormat('Y-m-d', $date);
     if (!$d || $d->format('Y-m-d') !== $date) fail('Date must be in YYYY-MM-DD format');
+    if ($date < date('Y-m-d')) fail('Match date cannot be in the past');
     if ($venue === '' || strlen($venue) > 100) fail('Venue is required (max 100 characters)');
     if (!$home || !$away) fail('Choose both teams');
     rule_no_self_match($home, $away);

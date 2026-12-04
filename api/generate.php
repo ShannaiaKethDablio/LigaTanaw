@@ -11,6 +11,7 @@ $in = json_in();
 $startStr = (string)($in['start_date'] ?? '');
 $start = DateTime::createFromFormat('Y-m-d', $startStr);
 if (!$start || $start->format('Y-m-d') !== $startStr) fail('start_date must be in YYYY-MM-DD format');
+if ($startStr < date('Y-m-d')) fail('start_date cannot be in the past');
 $gap = max(1, min(60, (int)($in['days_between_rounds'] ?? 7)));
 $venues = array_values(array_filter(array_map('trim', array_map('strval', (array)($in['venues'] ?? []))), fn($v) => $v !== '' && strlen($v) <= 100));
 if (!$venues) $venues = ['Main Court'];
