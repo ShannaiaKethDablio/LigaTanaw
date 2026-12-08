@@ -16,13 +16,13 @@ function rule_no_self_match(int $home, int $away): void {
 }
 
 function rule_once_per_round(int $round, int $ignoreId, int $home, int $away): void {
-    $busy = q('SELECT id FROM fixtures WHERE round = ? AND id <> ? AND (home_team_id IN (?, ?) OR away_team_id IN (?, ?)) LIMIT 1',
+    $busy = q('SELECT id FROM fixtures WHERE archived_at IS NULL AND round = ? AND id <> ? AND (home_team_id IN (?, ?) OR away_team_id IN (?, ?)) LIMIT 1',
               [$round, $ignoreId, $home, $away, $home, $away])->fetch();
     if ($busy) fail("One of these teams already plays in round $round", 409);
 }
 
 function rule_pair_meets_once(int $ignoreId, int $home, int $away): void {
-    $dup = q('SELECT id FROM fixtures WHERE id <> ? AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?)) LIMIT 1',
+    $dup = q('SELECT id FROM fixtures WHERE archived_at IS NULL AND id <> ? AND ((home_team_id = ? AND away_team_id = ?) OR (home_team_id = ? AND away_team_id = ?)) LIMIT 1',
              [$ignoreId, $home, $away, $away, $home])->fetch();
     if ($dup) fail('These two teams are already scheduled to meet', 409);
-} 
+}

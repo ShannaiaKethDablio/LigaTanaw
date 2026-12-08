@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { memo, useRef, useState } from 'react'
 import { http } from '../http'
 import { Msg } from '../ui'
 
 // A simple volleyball drawn in SVG (three curved seams rotated around the centre).
-function Ball({ size = 64 }) {
+const Ball = memo(function Ball({ size = 64 }) {
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true">
       <defs>
@@ -20,7 +20,7 @@ function Ball({ size = 64 }) {
       </g>
     </svg>
   )
-}
+})
 
 // Small balls that drift upward like a warm-up. [left %, size px, duration s, delay s]
 const FLOATERS = [
@@ -33,6 +33,30 @@ const DEMO = [
   { role: 'Admin', email: 'admin@gmail.com', password: 'admin' },
   { role: 'Manager', email: 'manager1@gmail.com', password: 'manager' },
 ]
+
+// Keep the animated scene mounted and out of the input state render path.
+const LoginBackground = memo(function LoginBackground() {
+  return (
+    <div className="lt-bg" aria-hidden="true">
+      <div className="lt-glow lt-g1" />
+      <div className="lt-glow lt-g2" />
+      <div className="lt-court" />
+      <div className="lt-net" />
+
+      {FLOATERS.map(([left, size, dur, delay], i) => (
+        <div key={i} className="lt-floater" style={{ left: `${left}%`, animationDuration: `${dur}s`, animationDelay: `-${delay}s` }}>
+          <Ball size={size} />
+        </div>
+      ))}
+
+      <div className="lt-rally-x">
+        <div className="lt-rally-y">
+          <div className="lt-rally-spin"><Ball size={72} /></div>
+        </div>
+      </div>
+    </div>
+  )
+})
 
 // Card styles (inline, so no CSS file changes are needed)
 const demoWrap = { marginTop: 18 }
@@ -51,8 +75,8 @@ const demoLine = { margin: '2px 0', fontSize: '.85rem', color: 'rgba(255,255,255
 const demoLabel = { color: 'rgba(255,255,255,.6)' }
 
 export default function Login({ onLogin }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const emailRef = useRef(null)
+  const passwordRef = useRef(null)
   const [msg, setMsg] = useState(null)
   const [show, setShow] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -63,7 +87,10 @@ export default function Login({ onLogin }) {
     setBusy(true)
     setMsg(null)
     try {
-      onLogin(await http.post('login.php', { email, password }))
+      onLogin(await http.post('login.php', {
+        email: emailRef.current.value,
+        password: passwordRef.current.value,
+      }))
     } catch (err) {
       setMsg({ text: err.message, bad: true })
       setTick((t) => t + 1)
@@ -73,25 +100,7 @@ export default function Login({ onLogin }) {
 
   return (
     <div className="lt-login">
-      <div className="lt-bg" aria-hidden="true">
-        <div className="lt-glow lt-g1" />
-        <div className="lt-glow lt-g2" />
-        <div className="lt-court" />
-        <div className="lt-net" />
-
-        {FLOATERS.map(([left, size, dur, delay], i) => (
-          <div key={i} className="lt-floater" style={{ left: `${left}%`, animationDuration: `${dur}s`, animationDelay: `-${delay}s` }}>
-            <Ball size={size} />
-          </div>
-        ))}
-
-        {/* The rally: the ball crosses over the net, then comes back */}
-        <div className="lt-rally-x">
-          <div className="lt-rally-y">
-            <div className="lt-rally-spin"><Ball size={72} /></div>
-          </div>
-        </div>
-      </div>
+      <LoginBackground />
 
       <main className="lt-card">
         <div className="lt-emblem"><Ball size={52} /></div>
@@ -99,12 +108,12 @@ export default function Login({ onLogin }) {
         <p className="lt-tag">Every team. Every round. Fair play.</p>
         <form onSubmit={submit}>
           <div className="lt-field">
-            <input id="lt-email" type="email" placeholder=" " value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
+            <input ref={emailRef} id="lt-email" type="email" placeholder=" " required autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
             <label htmlFor="lt-email">Email</label>
             <svg className="lt-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg>
           </div>
           <div className="lt-field">
-            <input id="lt-pass" type={show ? 'text' : 'password'} placeholder=" " value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+            <input ref={passwordRef} id="lt-pass" type={show ? 'text' : 'password'} placeholder=" " required autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
             <label htmlFor="lt-pass">Password</label>
             <svg className="lt-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
             <button type="button" className="lt-eye" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>

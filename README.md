@@ -19,6 +19,7 @@ The Bagong Tanaw inter-barangay volleyball league still makes its schedule by ha
 | players | id, team_id, full_name, jersey_no, position |
 | fixtures | id, round, match_date, venue, home_team_id, away_team_id, status |
 | results | id, fixture_id, home_score, away_score, winner_team_id, status, submitted_by, confirmed_by, played_at |
+| history | id, actor_id, actor_name, actor_role, action, page_name, entity_type, entity_id, snapshot, created_at, restored_at, permanently_deleted_at |
 
 ### Key feature
 The system creates a schedule where every pair of teams meets exactly once and no team has two matches in the same round, then recomputes the standings from the confirmed results. This must be checked in PHP because anyone can change the React code or send their own requests, and only the server can reject a wrong schedule or result.
@@ -38,7 +39,3 @@ The system creates a schedule where every pair of teams meets exactly once and n
 12. A score is the number of sets won (best of 5): the winner must have exactly 3 sets, and the other team 0 to 2.
 13. A jersey number can be used only once within a team.
 14. The standings count only confirmed results (3 points per win).
-
-### Demo logins
-- Admin: admin@gmail.com / admin
-- Team managers: manager1@gmail.com to manager6@gmail.com / manager

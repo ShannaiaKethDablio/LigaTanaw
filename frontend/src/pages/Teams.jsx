@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Layers, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { http } from '../http'
 import { usePaged, Pager, Msg } from '../ui'
@@ -59,19 +59,32 @@ export default function Teams({ user }) {
   const [form, setForm] = useState(null)
   const [roster, setRoster] = useState(null)
   const [msg, setMsg] = useState(null)
+  const formRef = useRef(null)
+  const listRef = useRef(null)
+  const rosterRef = useRef(null)
   const canEdit = (t) => isAdmin || Number(user.team_id) === Number(t.id)
+
+  useEffect(() => {
+    if (form?.id) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [form])
+
+  useEffect(() => {
+    if (roster) rosterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [roster])
+
+  function showList() { requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
 
   async function save(e) {
     e.preventDefault()
     try {
       if (form.id) await http.put(`teams.php?id=${form.id}`, form)
       else await http.post('teams.php', form)
-      setForm(null); setMsg({ text: 'Saved.', bad: false }); list.reload()
+      setForm(null); setMsg({ text: 'Saved.', bad: false }); list.reload(); showList()
     } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
   async function remove(t) {
-    if (!window.confirm(`Delete ${t.name}? Its fixtures and results will be deleted too.`)) return
-    try { await http.del(`teams.php?id=${t.id}`); setMsg({ text: 'Deleted.', bad: false }); list.reload() }
+    if (!window.confirm(`Archive ${t.name}? It will be hidden and can be restored from History.`)) return
+    try { await http.del(`teams.php?id=${t.id}`); setMsg({ text: 'Archived.', bad: false }); list.reload(); showList() }
     catch (err) { setMsg({ text: err.message, bad: true }) }
   }
 
@@ -86,7 +99,7 @@ export default function Teams({ user }) {
       {list.error && <Msg msg={{ text: list.error, bad: true }} />}
 
       {form && (
-        <form className="card grid" onSubmit={save}>
+        <form ref={formRef} className="card grid" onSubmit={save}>
           <input placeholder="Team name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           <input placeholder="Short name" maxLength="10" value={form.short_name} onChange={(e) => setForm({ ...form, short_name: e.target.value })} required />
           {isAdmin && <input placeholder="Division" value={form.division} onChange={(e) => setForm({ ...form, division: e.target.value })} required />}
@@ -95,7 +108,9 @@ export default function Teams({ user }) {
         </form>
       )}
 
-      <div className="team-grid">
+      {roster && <div ref={rosterRef}><Roster team={roster} canEdit={canEdit(roster)} onClose={() => setRoster(null)} /></div>}
+
+      <div className="team-grid" ref={listRef}>
         {list.data.map((t) => (
           <article className="team-card" key={t.id}>
             <span className="badge-team lg">{t.short_name}</span>
@@ -111,7 +126,6 @@ export default function Teams({ user }) {
         {!list.loading && !list.data.length && <p className="muted">No teams found.</p>}
       </div>
       <Pager page={list.page} total={list.total} perPage={list.per_page} onPage={list.setPage} />
-      {roster && <Roster team={roster} canEdit={canEdit(roster)} onClose={() => setRoster(null)} />}
     </section>
   )
 } 

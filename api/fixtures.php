@@ -23,7 +23,7 @@ function fixture_input(array $in, int $ignoreId): array {
     if (!$home || !$away) fail('Choose both teams');
     rule_no_self_match($home, $away);
     if (!in_array($status, ['scheduled', 'completed', 'cancelled'], true)) fail('Invalid status');
-    if ((int)q('SELECT COUNT(*) FROM teams WHERE id IN (?, ?)', [$home, $away])->fetchColumn() !== 2) fail('Both teams must exist');
+    if ((int)q('SELECT COUNT(*) FROM teams WHERE id IN (?, ?) AND archived_at IS NULL', [$home, $away])->fetchColumn() !== 2) fail('Both teams must exist and be active');
 
     rule_once_per_round($round, $ignoreId, $home, $away);
     rule_pair_meets_once($ignoreId, $home, $away);
@@ -40,7 +40,9 @@ if ($m === 'GET') {
     if (in_array($_GET['status'] ?? '', ['scheduled', 'completed', 'cancelled'], true)) { $w[] = 'f.status = ?'; $p[] = $_GET['status']; }
     if (!empty($_GET['no_result'])) $w[] = 'r.id IS NULL';
     $where = $w ? 'WHERE ' . implode(' AND ', $w) : '';
-    $from = 'FROM fixtures f JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id LEFT JOIN results r ON r.fixture_id = f.id';
+    $w[] = 'f.archived_at IS NULL AND h.archived_at IS NULL AND a.archived_at IS NULL';
+    $where = 'WHERE ' . implode(' AND ', $w);
+    $from = 'FROM fixtures f JOIN teams h ON h.id = f.home_team_id JOIN teams a ON a.id = f.away_team_id LEFT JOIN results r ON r.fixture_id = f.id AND r.archived_at IS NULL';
 
     $total = (int)q("SELECT COUNT(*) $from $where", $p)->fetchColumn();
     $rows = q("SELECT f.id, f.round, f.match_date, f.venue, f.status, f.home_team_id, f.away_team_id,
@@ -55,22 +57,26 @@ if ($m === 'POST') {
     [$round, $date, $venue, $home, $away, $status] = fixture_input(json_in(), 0);
     guard(fn() => q('INSERT INTO fixtures (round, match_date, venue, home_team_id, away_team_id, status) VALUES (?, ?, ?, ?, ?, ?)',
                     [$round, $date, $venue, $home, $away, $status]));
-    json_out(['id' => (int)db()->lastInsertId()], 201);
+    $id=(int)db()->lastInsertId(); log_history($user,'Add','Schedule','fixture',$id,['id'=>$id,'round'=>$round,'match_date'=>$date,'venue'=>$venue,'home_team_id'=>$home,'away_team_id'=>$away,'status'=>$status]);
+    json_out(['id' => $id], 201);
 }
 
 if ($m === 'PUT') {
     require_role('admin');
     $id = id_param();
-    if (!q('SELECT id FROM fixtures WHERE id = ?', [$id])->fetch()) fail('Fixture not found', 404);
+    if (!q('SELECT id FROM fixtures WHERE id = ? AND archived_at IS NULL', [$id])->fetch()) fail('Fixture not found', 404);
     [$round, $date, $venue, $home, $away, $status] = fixture_input(json_in(), $id);
     guard(fn() => q('UPDATE fixtures SET round = ?, match_date = ?, venue = ?, home_team_id = ?, away_team_id = ?, status = ? WHERE id = ?',
                     [$round, $date, $venue, $home, $away, $status, $id]));
+    log_history($user,'Edit','Schedule','fixture',$id,['id'=>$id,'round'=>$round,'match_date'=>$date,'venue'=>$venue,'home_team_id'=>$home,'away_team_id'=>$away,'status'=>$status]);
     json_out(['ok' => true]);
 }
 
 if ($m === 'DELETE') {
     require_role('admin');
-    q('DELETE FROM fixtures WHERE id = ?', [id_param()]);
+    $id=id_param(); $f=q('SELECT * FROM fixtures WHERE id=? AND archived_at IS NULL',[$id])->fetch(); if(!$f) fail('Fixture not found',404);
+    q('UPDATE fixtures SET archived_at=NOW() WHERE id=?',[$id]);
+    log_history($user,'Archive/Delete','Schedule','fixture',$id,$f);
     json_out(['ok' => true]);
 }
 

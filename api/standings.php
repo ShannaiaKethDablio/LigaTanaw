@@ -22,8 +22,9 @@ $rows = q("SELECT
                           ELSE 0 END), 0) AS sets_lost,
         COALESCE(SUM(CASE WHEN r.status = 'confirmed' AND r.winner_team_id = t.id THEN 3 ELSE 0 END), 0) AS points
     FROM teams t
-    LEFT JOIN fixtures f ON t.id IN (f.home_team_id, f.away_team_id)
-    LEFT JOIN results r ON r.fixture_id = f.id
+    LEFT JOIN fixtures f ON t.id IN (f.home_team_id, f.away_team_id) AND f.archived_at IS NULL
+    LEFT JOIN results r ON r.fixture_id = f.id AND r.archived_at IS NULL
+    WHERE t.archived_at IS NULL
     GROUP BY t.id, t.name, t.short_name, t.division")->fetchAll();
 
 // Sort in PHP (points, then set difference, then name) so the SQL stays simple

@@ -4,7 +4,7 @@
 // With an odd number of teams, one team gets a bye each round (it simply has no fixture).
 require __DIR__ . '/_db.php';
 require __DIR__ . '/_auth.php'; 
-require_role('admin');
+$user = require_role('admin');
 if (method() !== 'POST') fail('Method not allowed', 405);
 
 $in = json_in();
@@ -17,10 +17,10 @@ $venues = array_values(array_filter(array_map('trim', array_map('strval', (array
 if (!$venues) $venues = ['Main Court'];
 $replace = !empty($in['replace']);
 
-$ids = array_map('intval', q('SELECT id FROM teams ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+$ids = array_map('intval', q('SELECT id FROM teams WHERE archived_at IS NULL ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
 if (count($ids) < 2) fail('At least 2 teams are needed to generate a schedule');
 
-$existing = (int)q('SELECT COUNT(*) FROM fixtures')->fetchColumn();
+$existing = (int)q('SELECT COUNT(*) FROM fixtures WHERE archived_at IS NULL')->fetchColumn();
 if ($existing > 0 && !$replace) fail("$existing fixtures already exist. Choose 'replace existing schedule' to regenerate.", 409);
 
 // ---- build the schedule (circle method) ----
@@ -58,13 +58,22 @@ if (count($pairs) !== $count * ($count - 1) / 2) fail('Generator error: some pai
 $pdo = db();
 $pdo->beginTransaction();
 try {
-    if ($replace) $pdo->prepare('DELETE FROM fixtures')->execute();   // results are removed too (ON DELETE CASCADE)
+    if ($replace) {
+        $old=q('SELECT * FROM fixtures WHERE archived_at IS NULL')->fetchAll();
+        foreach ($old as $f) {
+            q('UPDATE fixtures SET archived_at=NOW() WHERE id=?',[(int)$f['id']]);
+            log_history($user,'Archive/Delete','Schedule','fixture',(int)$f['id'],$f);
+        }
+    }
     $ins = $pdo->prepare('INSERT INTO fixtures (round, match_date, venue, home_team_id, away_team_id) VALUES (?, ?, ?, ?, ?)');
     $idx = [];
     foreach ($schedule as [$r, $h, $a]) {
         $idx[$r] = ($idx[$r] ?? -1) + 1;
         $date = (clone $start)->modify('+' . (($r - 1) * $gap) . ' days')->format('Y-m-d');
-        $ins->execute([$r, $date, $venues[$idx[$r] % count($venues)], $h, $a]);
+        $venue=$venues[$idx[$r] % count($venues)];
+        $ins->execute([$r, $date, $venue, $h, $a]);
+        $fid=(int)$pdo->lastInsertId();
+        log_history($user,'Add','Schedule','fixture',$fid,['id'=>$fid,'round'=>$r,'match_date'=>$date,'venue'=>$venue,'home_team_id'=>$h,'away_team_id'=>$a,'status'=>'scheduled']);
     }
     $pdo->commit();
 } catch (Throwable $e) {

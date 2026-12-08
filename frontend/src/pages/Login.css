@@ -8,13 +8,21 @@
 .lt-bg {
   position: absolute; inset: 0; z-index: 0; overflow: hidden;
   background: linear-gradient(125deg, #0a1633, #0b4a6b, #1a2a6c, #7a2e5f, #0b4a6b);
-  background-size: 400% 400%;
-  animation: lt-shift 22s ease-in-out infinite;
+  isolation: isolate;
 }
-@keyframes lt-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.lt-bg::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; width: 400%; height: 400%;
+  background: linear-gradient(125deg, #0a1633, #0b4a6b, #1a2a6c, #7a2e5f, #0b4a6b);
+  animation: lt-shift 22s ease-in-out infinite; will-change: transform;
+}
+@keyframes lt-shift {
+  0%, 100% { transform: translate(0, -37.5%); }
+  50% { transform: translate(-75%, -37.5%); }
+}
 
 /* warm light blobs */
 .lt-glow { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; }
+.lt-g1, .lt-g2 { will-change: transform; }
 .lt-g1 { width: 46vmax; height: 46vmax; left: -12vmax; top: -14vmax; background: #ff8a3d; animation: lt-drift1 16s ease-in-out infinite alternate; }
 .lt-g2 { width: 38vmax; height: 38vmax; right: -10vmax; top: 10vh; background: #26c6da; opacity: .35; animation: lt-drift2 19s ease-in-out infinite alternate; }
 @keyframes lt-drift1 { to { transform: translate(12vw, 10vh) scale(1.15); } }
@@ -22,16 +30,19 @@
 
 /* court floor in perspective, lines slide toward you */
 .lt-court {
-  position: absolute; left: -60%; right: -60%; bottom: 0; height: 46vh;
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 2px, transparent 2px 110px),
-    repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 2px, transparent 2px 80px);
+  position: absolute; left: -60%; right: -60%; bottom: 0; height: 46vh; overflow: hidden;
   transform: perspective(520px) rotateX(62deg); transform-origin: bottom;
   -webkit-mask-image: linear-gradient(to top, #000 30%, transparent);
           mask-image: linear-gradient(to top, #000 30%, transparent);
-  animation: lt-court 5s linear infinite;
 }
-@keyframes lt-court { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 0 80px; } }
+.lt-court::before {
+  content: ''; position: absolute; inset: -80px 0 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 2px, transparent 2px 110px),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.22) 0 2px, transparent 2px 80px);
+  animation: lt-court 5s linear infinite; will-change: transform;
+}
+@keyframes lt-court { from { transform: translateY(-80px); } to { transform: translateY(0); } }
 
 /* the net across the horizon */
 .lt-net {
@@ -44,16 +55,16 @@
 }
 
 /* warm-up balls drifting upward */
-.lt-floater { position: absolute; bottom: -80px; opacity: .22; animation: lt-rise linear infinite; }
+.lt-floater { position: absolute; bottom: -80px; opacity: .22; animation: lt-rise linear infinite; will-change: transform; }
 @keyframes lt-rise {
   from { transform: translateY(0) rotate(0deg); }
   to   { transform: translateY(-115vh) rotate(360deg); }
 }
 
 /* the rally ball: x crosses the screen, y makes one arc per crossing */
-.lt-rally-x { position: absolute; left: 0; bottom: 26vh; animation: lt-cross 7s linear infinite alternate; }
-.lt-rally-y { animation: lt-arc 7s infinite; }
-.lt-rally-spin { filter: drop-shadow(0 12px 10px rgba(0,0,0,.35)); animation: lt-spin 1.6s linear infinite; }
+.lt-rally-x { position: absolute; left: 0; bottom: 26vh; animation: lt-cross 7s linear infinite alternate; will-change: transform; }
+.lt-rally-y { animation: lt-arc 7s infinite; will-change: transform; }
+.lt-rally-spin { filter: drop-shadow(0 12px 10px rgba(0,0,0,.35)); animation: lt-spin 1.6s linear infinite; will-change: transform; }
 @keyframes lt-cross { from { transform: translateX(-12vw); } to { transform: translateX(calc(100vw + 12vw - 72px)); } }
 @keyframes lt-arc {
   0%   { transform: translateY(0);     animation-timing-function: cubic-bezier(.25,.65,.4,1); }

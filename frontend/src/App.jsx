@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router'
-import { CalendarDays, ClipboardList, LayoutDashboard, LogOut, Menu, Trophy, Users, X } from 'lucide-react'
+import { CalendarDays, ClipboardList, LayoutDashboard, Menu, Settings, Trophy, Users, X } from 'lucide-react'
 import { http } from './http'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
@@ -8,6 +8,7 @@ import Standings from './pages/Standings'
 import Teams from './pages/Teams'
 import Fixtures from './pages/Fixtures'
 import Results from './pages/Results'
+import History from './pages/History'
 import '@fontsource/barlow/400.css'
 import '@fontsource/barlow/500.css'
 import '@fontsource/barlow/600.css'
@@ -96,6 +97,8 @@ const TABS = [
 export default function App() {
   const [user, setUser] = useState(undefined) // undefined = still checking, null = logged out
   const [open, setOpen] = useState(false)     // mobile sidebar open/closed
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsRef = useRef(null)
   const [navHidden, setNavHidden] = useState(() => {   // desktop sidebar shown/hidden
     try { return localStorage.getItem('lt-nav-hidden') === '1' } catch { return false }
   })
@@ -109,6 +112,7 @@ export default function App() {
   // new page: close the mobile sidebar and jump back to the top
   useEffect(() => {
     setOpen(false)
+    setSettingsOpen(false)
     window.scrollTo(0, 0)
   }, [pathname])
 
@@ -122,6 +126,12 @@ export default function App() {
       document.body.style.overflow = ''
     }
   }, [open])
+
+  useEffect(() => {
+    const closeOutside = (e) => { if (!settingsRef.current?.contains(e.target)) setSettingsOpen(false) }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [])
 
   // leaving mobile size: make sure the mobile overlay is closed
   useEffect(() => {
@@ -153,7 +163,7 @@ export default function App() {
   if (user === undefined) return <p className="center">Loading…</p>
   if (!user) return <Login onLogin={setUser} />
 
-  const current = TABS.find(([to]) => pathname.startsWith(to))?.[1] || 'LigaTanaw'
+  const current = pathname.startsWith('/history') ? 'History' : (TABS.find(([to]) => pathname.startsWith(to))?.[1] || 'LigaTanaw')
 
   return (
     <>
@@ -183,11 +193,10 @@ export default function App() {
                 <span className="side-name">{user.name}</span>
                 <span className="muted">{user.role === 'admin' ? 'League admin' : 'Team manager'}</span>
               </div>
+              <div className="settings-wrap" ref={settingsRef}><button className="settings-btn settings-icon-btn" aria-label="Settings" aria-expanded={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)}><Settings size={18}/></button>
+                {settingsOpen&&<div className="settings-menu"><button onClick={()=>navigate('/history')}>History</button><button onClick={logout}>Logout</button></div>}
+              </div>
             </div>
-            <button className="side-item" onClick={logout} title="Log out">
-              <LogOut className="side-icon" size={20} aria-hidden="true" />
-              <span className="side-label">Log out</span>
-            </button>
           </div>
         </aside>
 
@@ -206,6 +215,7 @@ export default function App() {
               <Route path="/fixtures" element={<Fixtures user={user} />} />
               <Route path="/results" element={<Results user={user} />} />
               <Route path="/teams" element={<Teams user={user} />} />
+              <Route path="/history" element={<History user={user} />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </main>

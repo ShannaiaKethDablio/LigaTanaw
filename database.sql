@@ -5,6 +5,7 @@
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS results;
+DROP TABLE IF EXISTS history;
 DROP TABLE IF EXISTS fixtures;
 DROP TABLE IF EXISTS players;
 DROP TABLE IF EXISTS users;
@@ -20,6 +21,7 @@ CREATE TABLE teams (
   short_name  VARCHAR(10)  NOT NULL,
   division    VARCHAR(20)  NOT NULL DEFAULT 'A',
   created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  archived_at DATETIME NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_teams_name (name),
   UNIQUE KEY uq_teams_short (short_name)
@@ -54,8 +56,9 @@ CREATE TABLE players (
   jersey_no     TINYINT UNSIGNED NOT NULL,
   position      VARCHAR(30) NULL,
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  archived_at   DATETIME NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_players_jersey (team_id, jersey_no),
+  KEY idx_players_jersey (team_id, jersey_no, archived_at),
   CONSTRAINT fk_players_team FOREIGN KEY (team_id) REFERENCES teams(id)
     ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -78,9 +81,10 @@ CREATE TABLE fixtures (
   away_team_id  INT UNSIGNED NOT NULL,
   status        ENUM('scheduled','completed','cancelled') NOT NULL DEFAULT 'scheduled',
   created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  archived_at   DATETIME NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_round_home (round, home_team_id),
-  UNIQUE KEY uq_round_away (round, away_team_id),
+  KEY idx_round_home (round, home_team_id, archived_at),
+  KEY idx_round_away (round, away_team_id, archived_at),
   KEY idx_fixtures_date (match_date),
   CONSTRAINT fk_fixtures_home FOREIGN KEY (home_team_id) REFERENCES teams(id)
     ON DELETE CASCADE ON UPDATE CASCADE,
@@ -102,8 +106,9 @@ CREATE TABLE results (
   submitted_by    INT UNSIGNED NULL,
   confirmed_by    INT UNSIGNED NULL,
   played_at       DATETIME NULL,
+  archived_at     DATETIME NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_results_fixture (fixture_id),
+  KEY idx_results_fixture (fixture_id, archived_at),
   CONSTRAINT chk_result_no_tie CHECK (home_score <> away_score),
   CONSTRAINT fk_results_fixture FOREIGN KEY (fixture_id) REFERENCES fixtures(id)
     ON DELETE CASCADE ON UPDATE CASCADE,
@@ -113,6 +118,25 @@ CREATE TABLE results (
     ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_results_confirmer FOREIGN KEY (confirmed_by) REFERENCES users(id)
     ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Shared audit history for Teams, Schedule, and Results.
+CREATE TABLE history (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  actor_id INT UNSIGNED NULL,
+  actor_name VARCHAR(100) NOT NULL,
+  actor_role VARCHAR(20) NOT NULL,
+  action ENUM('Add','Edit','Archive/Delete','Restore') NOT NULL,
+  page_name VARCHAR(20) NOT NULL,
+  entity_type VARCHAR(20) NOT NULL,
+  entity_id INT UNSIGNED NOT NULL,
+  snapshot JSON NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  restored_at DATETIME NULL,
+  permanently_deleted_at DATETIME NULL,
+  PRIMARY KEY (id),
+  KEY idx_history_created (created_at),
+  KEY idx_history_entity (entity_type, entity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ===============================================================
@@ -185,6 +209,7 @@ INSERT INTO results (fixture_id, home_score, away_score, winner_team_id, status,
   (5,1,3,6,'confirmed',2,1,'2026-11-21 17:00:00'),
   (6,3,0,3,'confirmed',2,1,'2026-11-21 17:00:00'),
   (7,3,2,1,'pending',2,NULL,'2026-11-28 17:00:00');
+
 
 -- ===============================================================
 -- STANDINGS QUERY (use in api/standings.php; 3 pts per win, 0 per loss)

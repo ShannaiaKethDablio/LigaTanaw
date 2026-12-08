@@ -17,13 +17,14 @@ function team_input(array $in): array {
 
 if ($m === 'GET') {
     if (!empty($_GET['all'])) {   // plain list for dropdowns
-        json_out(['data' => q('SELECT id, name, short_name FROM teams ORDER BY name')->fetchAll()]);
+        json_out(['data' => q('SELECT id, name, short_name FROM teams WHERE archived_at IS NULL ORDER BY name')->fetchAll()]);
     }
     [$page, $per, $off] = paginate();
     $w = []; $p = [];
     if (($s = trim((string)($_GET['q'] ?? ''))) !== '') { $w[] = '(name LIKE ? OR short_name LIKE ?)'; array_push($p, "%$s%", "%$s%"); }
     if (($d = trim((string)($_GET['division'] ?? ''))) !== '') { $w[] = 'division = ?'; $p[] = $d; }
     $where = $w ? 'WHERE ' . implode(' AND ', $w) : '';
+    $where = $where ? $where . ' AND archived_at IS NULL' : 'WHERE archived_at IS NULL';
     $total = (int)q("SELECT COUNT(*) FROM teams $where", $p)->fetchColumn();
     $rows = q("SELECT id, name, short_name, division, created_at FROM teams $where ORDER BY name LIMIT ? OFFSET ?",
               array_merge($p, [$per, $off]))->fetchAll();
@@ -34,7 +35,8 @@ if ($m === 'POST') {
     require_role('admin');
     [$name, $short, $div] = team_input(json_in());
     guard(fn() => q('INSERT INTO teams (name, short_name, division) VALUES (?, ?, ?)', [$name, $short, $div]));
-    json_out(['id' => (int)db()->lastInsertId()], 201);
+    $id = (int)db()->lastInsertId(); log_history($user, 'Add', 'Teams', 'team', $id, ['id'=>$id,'name'=>$name,'short_name'=>$short,'division'=>$div]);
+    json_out(['id' => $id], 201);
 }
 
 if ($m === 'PUT') {
@@ -47,13 +49,16 @@ if ($m === 'PUT') {
     if ($user['role'] === 'manager') $in['division'] = $team['division'];   // only the admin changes division
     [$name, $short, $div] = team_input($in);
     guard(fn() => q('UPDATE teams SET name = ?, short_name = ?, division = ? WHERE id = ?', [$name, $short, $div, $id]));
+    log_history($user, 'Edit', 'Teams', 'team', $id, ['id'=>$id,'name'=>$name,'short_name'=>$short,'division'=>$div]);
     json_out(['ok' => true]);
 }
 
 if ($m === 'DELETE') {
     require_role('admin');
     $id = id_param();
-    q('DELETE FROM teams WHERE id = ?', [$id]);
+    $team = q('SELECT id,name,short_name,division FROM teams WHERE id=?', [$id])->fetch(); if (!$team) fail('Team not found',404);
+    q('UPDATE teams SET archived_at = NOW() WHERE id = ?', [$id]);
+    log_history($user, 'Archive/Delete', 'Teams', 'team', $id, $team);
     json_out(['ok' => true]);
 }
 

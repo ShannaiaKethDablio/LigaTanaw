@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Check, Flag, Pencil, Plus, Trash2 } from 'lucide-react'
 import { http } from '../http'
 import { usePaged, Pager, Msg, StatusPill } from '../ui'
@@ -11,6 +11,14 @@ export default function Results({ user }) {
   const [form, setForm] = useState(null)       // { id?, fixture_id, home_score, away_score, status }
   const [fixtures, setFixtures] = useState([]) // fixtures that still have no result
   const [msg, setMsg] = useState(null)
+  const formRef = useRef(null)
+  const listRef = useRef(null)
+
+  useEffect(() => {
+    if (form?.id) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [form])
+
+  function showList() { requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }
 
   const mine = (r) => [Number(r.home_team_id), Number(r.away_team_id)].includes(Number(user.team_id))
   const canEdit = (r) => isAdmin || (r.status === 'pending' && mine(r))
@@ -32,15 +40,16 @@ export default function Results({ user }) {
       setForm(null)
       setMsg({ text: isAdmin ? 'Saved.' : 'Submitted. The league admin will confirm it.', bad: false })
       list.reload()
+      showList()
     } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
   async function confirm(r) {
-    try { await http.put(`results.php?id=${r.id}`, { status: 'confirmed' }); setMsg({ text: 'Result confirmed. Standings updated.', bad: false }); list.reload() }
+    try { await http.put(`results.php?id=${r.id}`, { status: 'confirmed' }); setMsg({ text: 'Result confirmed. Standings updated.', bad: false }); list.reload(); showList() }
     catch (err) { setMsg({ text: err.message, bad: true }) }
   }
   async function remove(r) {
-    if (!window.confirm('Delete this result?')) return
-    try { await http.del(`results.php?id=${r.id}`); list.reload() } catch (err) { setMsg({ text: err.message, bad: true }) }
+    if (!window.confirm('Archive this result? It will be hidden and can be restored from History.')) return
+    try { await http.del(`results.php?id=${r.id}`); list.reload(); showList() } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
 
   return (
@@ -56,7 +65,7 @@ export default function Results({ user }) {
       {list.error && <Msg msg={{ text: list.error, bad: true }} />}
 
       {form && (
-        <form className="card grid" onSubmit={save}>
+        <form ref={formRef} className="card grid" onSubmit={save}>
           {form.id ? <p>Editing result #{form.id}</p> : (
             <label>Fixture
               <select value={form.fixture_id} onChange={(e) => setForm({ ...form, fixture_id: e.target.value })}>
@@ -78,7 +87,7 @@ export default function Results({ user }) {
         </form>
       )}
 
-      <div className="stack">
+      <div className="stack" ref={listRef}>
         {list.data.map((r) => (
           <article className="match result" key={r.id}>
             <div className="match-main">

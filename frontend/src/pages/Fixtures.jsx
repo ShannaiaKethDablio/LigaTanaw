@@ -71,7 +71,7 @@ export default function Fixtures({ user }) {
     } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
   async function remove(f) {
-    if (!window.confirm('Delete this fixture (and its result)?')) return
+    if (!window.confirm('Archive this fixture? It will be hidden and can be restored from History.')) return
     try { await http.del(`fixtures.php?id=${f.id}`); list.reload(); showList() } catch (err) { setMsg({ text: err.message, bad: true }) }
   }
 

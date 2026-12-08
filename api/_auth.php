@@ -46,6 +46,11 @@ function guard(callable $fn) {
 function int_or_null($v): ?int { return ($v === null || $v === '' || !is_numeric($v)) ? null : (int)$v; }
 function id_param(): int { $id = int_or_null($_GET['id'] ?? null); if (!$id) fail('id is required'); return $id; }
 
+function log_history(array $user, string $action, string $page, string $type, int $entityId, array $snapshot): void {
+    q('INSERT INTO history (actor_id, actor_name, actor_role, action, page_name, entity_type, entity_id, snapshot) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [(int)$user['id'], (string)$user['name'], (string)$user['role'], $action, $page, $type, $entityId, json_encode($snapshot, JSON_UNESCAPED_UNICODE)]);
+}
+
 // Pagination: 20 per page by default.
 function paginate(): array {
     $page = max(1, (int)($_GET['page'] ?? 1));
